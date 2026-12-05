@@ -75,7 +75,7 @@
     <section class="grid" aria-label="Gear listings">
       {% for card in cards %}
       {% set listing = card.listing %}
-      <article class="card {{ card.state }}">
+      <article id="listing-{{ listing.source }}-{{ listing.source_listing_id }}" class="card {{ card.state }}">
         <a class="image-wrap" href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">
           {% if listing.image_url %}
           <img src="{{ listing.image_url }}" alt="" loading="lazy">
@@ -98,14 +98,14 @@
               <input type="hidden" name="source" value="{{ listing.source }}">
               <input type="hidden" name="source_listing_id" value="{{ listing.source_listing_id }}">
               <input type="hidden" name="state" value="{% if card.state == 'interested' %}normal{% else %}interested{% endif %}">
-              <input type="hidden" name="return_to" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+              <input type="hidden" name="return_to" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}#listing-{{ listing.source }}-{{ listing.source_listing_id }}">
               <button class="favorite" type="submit">{% if card.state == 'interested' %}★ Unfavorite{% else %}☆ Favorite{% endif %}</button>
             </form>
             <form method="post" action="/listings/state">
               <input type="hidden" name="source" value="{{ listing.source }}">
               <input type="hidden" name="source_listing_id" value="{{ listing.source_listing_id }}">
               <input type="hidden" name="state" value="hidden">
-              <input type="hidden" name="return_to" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">
+              <input type="hidden" name="return_to" value="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}#listing-{{ listing.source }}-{{ listing.source_listing_id }}">
               <button class="ignore" type="submit">Ignore</button>
             </form>
           </div>

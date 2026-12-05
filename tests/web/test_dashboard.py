@@ -38,6 +38,11 @@ def test_dashboard_renders_listing_cards(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "$390" in response.text
     assert "Austin" in response.text
     assert "https://images.example/fender.jpg" in response.text
+    assert 'id="listing-craigslist-abc123"' in response.text
+    assert (
+        'name="return_to" '
+        'value="/?min_price=&amp;max_price=&amp;age_days=#listing-craigslist-abc123"'
+    ) in response.text
 
 
 def test_favorite_and_ignore_actions_persist(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -114,13 +119,13 @@ def test_state_action_returns_to_active_filters(monkeypatch: pytest.MonkeyPatch)
             "source": "craigslist",
             "source_listing_id": "abc123",
             "state": "interested",
-            "return_to": "/?q=fender&sort=price_desc",
+            "return_to": "/?q=fender&sort=price_desc#listing-craigslist-abc123",
         },
         follow_redirects=False,
     )
 
     assert response.status_code == 303
-    assert response.headers["location"] == "/?q=fender&sort=price_desc"
+    assert response.headers["location"] == "/?q=fender&sort=price_desc#listing-craigslist-abc123"
 
 
 def test_state_action_rejects_external_return_url(monkeypatch: pytest.MonkeyPatch) -> None:
