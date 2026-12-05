@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+readonly REPO=/home/hermes/projects/gear-hound
+readonly APP_USER=hermes
+readonly DEPLOY_DIR=/etc/gear-hound
+readonly COMPOSE_FILE="$DEPLOY_DIR/compose.yaml"
+readonly ENV_FILE="$DEPLOY_DIR/deploy.env"
+readonly APPROVED_INFRA="$DEPLOY_DIR/approved-infrastructure.sha256"
+readonly LOCK_FILE=/run/lock/gear-hound-deploy.lock
+readonly PUBLIC_URL=https://gear.overstimulationstation.com/
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+[[ ${EUID:-$(id -u)} -eq 0 ]] || fail "this command must run as root via sudo"
+[[ $# -eq 0 ]] || fail "this restricted deployer does not accept arguments"
+
+exec 9>"$LOCK_FILE"
+/usr/bin/flock -n 9 || fail "another Gear Hound deployment is already running"
+
+[[ -d "$REPO/.git" ]] || fail "repository not found at $REPO"
+[[ -r "$COMPOSE_FILE" ]] || fail "root-owned Compose file is missing; rerun the installer"
+[[ -r "$ENV_FILE" ]] || fail "root-owned deployment environment is missing; rerun the installer"
+[[ -r "$APPROVED_INFRA" ]] || fail "approved infrastructure manifest is missing; rerun the installer"
+
+GIT=(/usr/sbin/runuser -u "$APP_USER" -- /usr/bin/git -C "$REPO")
+COMPOSE=(/usr/bin/docker compose --project-directory "$REPO" --env-file "$ENV_FILE" -f "$COMPOSE_FILE")
+
+printf '%s\n' '==> Verifying repository state'
+"${GIT[@]}" diff --quiet || fail "working tree has uncommitted changes"
+"${GIT[@]}" diff --cached --quiet || fail "index has uncommitted changes"
+[[ $("${GIT[@]}" branch --show-current) == main ]] || fail "repository must be on main"
+
+"${GIT[@]}" fetch --quiet origin main
+local_head=$("${GIT[@]}" rev-parse HEAD)
+remote_head=$("${GIT[@]}" rev-parse origin/main)
+[[ "$local_head" == "$remote_head" ]] || fail "local main must exactly match origin/main"
+
+(
+    cd "$REPO"
+    /usr/bin/sha256sum --quiet -c "$APPROVED_INFRA"
+) || fail "Dockerfile or compose.yaml changed; root must rerun ops/install-deployer.sh to approve infrastructure changes"
+
+printf '==> Deploying commit %s\n' "${local_head:0:7}"
+"${COMPOSE[@]}" config --quiet
+"${COMPOSE[@]}" up -d --build --force-recreate app
+
+container_id=$("${COMPOSE[@]}" ps -q app)
+[[ -n "$container_id" ]] || fail "Compose did not return an app container"
+
+printf '%s\n' '==> Waiting for container health'
+deadline=$((SECONDS + 120))
+while (( SECONDS < deadline )); do
+    health=$(/usr/bin/docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$container_id" 2>/dev/null || true)
+    case "$health" in
+        healthy)
+            printf '%s\n' '==> Container is healthy'
+            break
+            ;;
+        unhealthy|exited|dead)
+            "${COMPOSE[@]}" logs --tail 80 app >&2 || true
+            fail "container entered state: $health"
+            ;;
+    esac
+    /usr/bin/sleep 2
+done
+
+[[ ${health:-} == healthy ]] || {
+    "${COMPOSE[@]}" logs --tail 80 app >&2 || true
+    fail "container did not become healthy within 120 seconds"
+}
+
+public_status=$(/usr/bin/curl -sS -o /dev/null -w '%{http_code}' --max-time 20 "$PUBLIC_URL" || true)
+if [[ "$public_status" == 401 ]]; then
+    printf '%s\n' '==> Public route is reachable and authentication is enforced (HTTP 401)'
+else
+    printf 'WARNING: expected unauthenticated HTTP 401 from %s; received %s\n' "$PUBLIC_URL" "${public_status:-no response}" >&2
+fi
+
+"${COMPOSE[@]}" ps app
+printf '==> Gear Hound deployment complete: %s\n' "${local_head:0:7}"
