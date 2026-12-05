@@ -70,6 +70,16 @@
         <a href="/">Reset</a>
       </div>
     </form>
+    {% if collection_status %}
+    <section class="collection-status" aria-label="Collection status">
+      {% for run in collection_status %}
+      <div class="source-health {% if run.complete %}healthy{% else %}failed{% endif %}">
+        {% if run.source == 'guitar-center' %}Guitar Center{% else %}Craigslist{% endif %}: {% if run.complete %}healthy{% else %}partial/failed{% endif %} ({{ run.listing_count }} listings)
+        {% if run.error %}<span class="health-error">{{ run.error }}</span>{% endif %}
+      </div>
+      {% endfor %}
+    </section>
+    {% endif %}
     {% if error %}<div class="error">{{ error }}</div>{% endif %}
     {% if not cards and not error %}<div class="empty">No matching listings found.</div>{% endif %}
     <section class="grid" aria-label="Gear listings">
@@ -91,8 +101,11 @@
           <h2><a href="{{ listing.url }}" target="_blank" rel="noopener noreferrer">{{ listing.title }}</a></h2>
           <div class="footer-row">
             <strong>{% if listing.price_cents is not none %}${{ '%.0f'|format(listing.price_cents / 100) }}{% else %}TRADE{% endif %}</strong>
-            <span>CRAIGSLIST ↗</span>
+            <span>{% if listing.source == 'guitar-center' %}Guitar Center{% else %}Craigslist{% endif %} ↗</span>
           </div>
+          {% if card.first_seen_at %}
+          <div class="first-seen">First seen by Gear Hound: {{ card.first_seen_at.strftime('%b %-d, %Y') }}</div>
+          {% endif %}
           <div class="actions">
             <form method="post" action="/listings/state">
               <input type="hidden" name="source" value="{{ listing.source }}">

@@ -4,8 +4,8 @@ from datetime import datetime
 from sqlalchemy import select, tuple_
 from sqlalchemy.orm import Session
 
-from app.collectors.types import NormalizedListing
-from app.models import Listing, ListingState, utc_now
+from app.collectors.types import CollectionResult, NormalizedListing
+from app.models import Listing, ListingObservation, ListingState, utc_now
 
 SUPPORTED_STATES = {"normal", "interested", "hidden"}
 
@@ -16,6 +16,14 @@ def sync_listings(session: Session, listings: Iterable[NormalizedListing]) -> No
             select(Listing).where(
                 Listing.source == item.source,
                 Listing.source_listing_id == item.source_listing_id,
+            )
+        )
+        changed = listing is None or any(
+            (
+                listing.title != item.title,
+                listing.price_cents != item.price_cents,
+                listing.location != item.location,
+                not listing.active,
             )
         )
         if listing is None:
@@ -39,7 +47,60 @@ def sync_listings(session: Session, listings: Iterable[NormalizedListing]) -> No
         listing.active = True
         listing.consecutive_misses = 0
         listing.raw_metadata = item.raw_metadata
+        if changed:
+            session.flush()
+            session.add(
+                ListingObservation(
+                    listing_id=listing.id,
+                    price_cents=item.price_cents,
+                    available=True,
+                    title=item.title,
+                    location=item.location,
+                )
+            )
     session.commit()
+
+
+def apply_collection_result(
+    session: Session,
+    result: CollectionResult,
+    *,
+    archive_miss_threshold: int = 2,
+) -> None:
+    sync_listings(session, result.listings)
+    if not result.complete:
+        return
+
+    seen_ids = {listing.source_listing_id for listing in result.listings}
+    stored_listings = session.scalars(select(Listing).where(Listing.source == result.source))
+    for listing in stored_listings:
+        if listing.source_listing_id in seen_ids:
+            continue
+        listing.consecutive_misses += 1
+        if listing.consecutive_misses >= archive_miss_threshold:
+            listing.active = False
+    session.commit()
+
+
+def load_active_listings(session: Session) -> list[NormalizedListing]:
+    rows = session.scalars(
+        select(Listing).where(Listing.active.is_(True)).order_by(Listing.first_seen_at.desc())
+    )
+    return [
+        NormalizedListing(
+            source=row.source,
+            source_listing_id=row.source_listing_id,
+            title=row.title,
+            price_cents=row.price_cents,
+            url=row.url,
+            location=row.location,
+            source_category=row.source_category,
+            image_url=row.image_url,
+            raw_metadata=row.raw_metadata,
+            source_posted_at=row.source_posted_at,
+        )
+        for row in rows
+    ]
 
 
 def get_listing_states(

@@ -23,9 +23,16 @@ Gear Hound is a private, single-user dashboard for discovering used music gear a
 
 ## Status
 
-Repository initialized. Implementation will follow the MVP plan using test-driven development.
+The production dashboard supports persisted Craigslist and Guitar Center listings, combined filtering, Favorite/Ignore state, first-seen dates, and per-source collection health. Guitar Center collection covers Round Rock, Austin, and South Austin used inventory in Guitars, Bass, Amplifiers & Effects, Pro Audio, and Keyboards & MIDI, capped at $500.
 
-The working implementation plan currently lives at:
+A dedicated Compose collector runs both sources immediately on startup and then once every 24 hours. Manual collection commands are:
+
+```bash
+python -m app.cli collect --source all
+python -m app.cli collect --source guitar-center --dry-run
+```
+
+The broader working implementation plan lives at:
 
 `/home/hermes/.hermes/plans/2026-11-22_054511-gear-hound-mvp.md`
 

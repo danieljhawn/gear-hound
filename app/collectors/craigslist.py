@@ -1,11 +1,13 @@
 import json
 import re
+from collections.abc import Callable
 from decimal import Decimal
 from urllib.parse import urlparse
+from urllib.request import Request, urlopen
 
 from bs4 import BeautifulSoup
 
-from app.collectors.types import NormalizedListing
+from app.collectors.types import CollectionResult, NormalizedListing
 from app.services.classifier import classify_title
 from app.services.filtering import should_keep_listing
 
@@ -68,3 +70,32 @@ def parse_search_results(html: str, *, max_price_cents: int) -> list[NormalizedL
             )
         )
     return listings
+
+
+def fetch_search_html(url: str) -> str:
+    request = Request(url, headers={"User-Agent": "GearHound/0.1 (+private local inventory monitor)"})
+    with urlopen(request, timeout=30) as response:
+        return response.read().decode("utf-8")
+
+
+def collect_craigslist(
+    *,
+    area: str,
+    max_price_cents: int,
+    fetch_html: Callable[[str], str] = fetch_search_html,
+) -> CollectionResult:
+    max_price = max_price_cents // 100
+    url = (
+        f"https://www.craigslist.org/search/area/{area}"
+        f"?cat=msa&max_price={max_price}&sort=date"
+    )
+    html = fetch_html(url)
+    if not BeautifulSoup(html, "html.parser").select("li.cl-static-search-result"):
+        return CollectionResult(
+            source="craigslist",
+            listings=[],
+            complete=False,
+            error="Craigslist returned no recognizable listing cards",
+        )
+    listings = parse_search_results(html, max_price_cents=max_price_cents)
+    return CollectionResult(source="craigslist", listings=listings, complete=True)

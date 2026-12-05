@@ -50,4 +50,13 @@ def test_deployer_pins_project_and_rejects_arguments() -> None:
     assert '[[ $# -eq 0 ]]' in script
     assert "approved-infrastructure.sha256" in script
     assert '[[ "$local_head" == "$remote_head" ]]' in script
-    assert "--force-recreate app" in script
+    assert "--force-recreate app collector" in script
+
+
+def test_compose_runs_daily_collector_with_shared_data_volume() -> None:
+    compose = (PROJECT_ROOT / "compose.yaml").read_text()
+
+    assert "collector:" in compose
+    assert "python -m app.cli collect --source all" in compose
+    assert "sleep 86400" in compose
+    assert "gear_hound_data:/data" in compose

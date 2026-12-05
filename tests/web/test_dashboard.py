@@ -1,11 +1,20 @@
+from datetime import UTC, datetime
+
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
 import app.main as main_module
 from app.collectors.types import NormalizedListing
-from app.models import Base
+from app.models import Base, CollectionRun
+from app.services.listing_state import sync_listings
+
+
+def seed_listings(engine, listings: list[NormalizedListing]) -> None:
+    with Session(engine) as session:
+        sync_listings(session, listings)
 
 
 def test_dashboard_renders_listing_cards(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -26,6 +35,7 @@ def test_dashboard_renders_listing_cards(monkeypatch: pytest.MonkeyPatch) -> Non
         poolclass=StaticPool,
     )
     Base.metadata.create_all(engine)
+    seed_listings(engine, [listing])
     monkeypatch.setattr(main_module, "load_preview_listings", lambda: [listing], raising=False)
     monkeypatch.setattr(main_module, "get_app_engine", lambda: engine)
 
@@ -39,6 +49,8 @@ def test_dashboard_renders_listing_cards(monkeypatch: pytest.MonkeyPatch) -> Non
     assert "Austin" in response.text
     assert "https://images.example/fender.jpg" in response.text
     assert 'id="listing-craigslist-abc123"' in response.text
+    assert "Craigslist ↗" in response.text
+    assert "First seen by Gear Hound:" in response.text
     assert (
         'name="return_to" '
         'value="/?min_price=&amp;max_price=&amp;age_days=#listing-craigslist-abc123"'
@@ -63,6 +75,7 @@ def test_favorite_and_ignore_actions_persist(monkeypatch: pytest.MonkeyPatch) ->
         image_url=None,
         raw_metadata={"category": "Guitar", "is_trade": False},
     )
+    seed_listings(engine, [listing])
     monkeypatch.setattr(main_module, "load_preview_listings", lambda: [listing])
     monkeypatch.setattr(main_module, "get_app_engine", lambda: engine, raising=False)
     client = TestClient(main_module.app)
@@ -108,6 +121,7 @@ def test_state_action_returns_to_active_filters(monkeypatch: pytest.MonkeyPatch)
         image_url=None,
         raw_metadata={"category": "Guitar", "is_trade": False},
     )
+    seed_listings(engine, [listing])
     monkeypatch.setattr(main_module, "load_preview_listings", lambda: [listing])
     monkeypatch.setattr(main_module, "get_app_engine", lambda: engine)
     client = TestClient(main_module.app)
@@ -146,6 +160,7 @@ def test_state_action_rejects_external_return_url(monkeypatch: pytest.MonkeyPatc
         image_url=None,
         raw_metadata={"category": "Guitar", "is_trade": False},
     )
+    seed_listings(engine, [listing])
     monkeypatch.setattr(main_module, "load_preview_listings", lambda: [listing])
     monkeypatch.setattr(main_module, "get_app_engine", lambda: engine)
     client = TestClient(main_module.app)
@@ -207,6 +222,7 @@ def test_combines_keyword_and_price_filters(monkeypatch: pytest.MonkeyPatch) -> 
             raw_metadata={"category": "Synths/Keys", "is_trade": False},
         ),
     ]
+    seed_listings(engine, listings)
     monkeypatch.setattr(main_module, "load_preview_listings", lambda: listings)
     monkeypatch.setattr(main_module, "get_app_engine", lambda: engine)
 
@@ -252,6 +268,7 @@ def test_filter_controls_retain_query_and_sort_cards(monkeypatch: pytest.MonkeyP
             raw_metadata={"category": "Bass", "is_trade": False},
         ),
     ]
+    seed_listings(engine, listings)
     monkeypatch.setattr(main_module, "load_preview_listings", lambda: listings)
     monkeypatch.setattr(main_module, "get_app_engine", lambda: engine)
 
@@ -266,3 +283,41 @@ def test_filter_controls_retain_query_and_sort_cards(monkeypatch: pytest.MonkeyP
     assert '<option value="normal" selected>Not favorited</option>' in response.text
     assert '<option value="price_desc" selected>Price: high to low</option>' in response.text
     assert response.text.index("Expensive Bass") < response.text.index("Cheap Bass")
+
+
+def test_dashboard_shows_latest_collection_health(monkeypatch: pytest.MonkeyPatch) -> None:
+    engine = create_engine(
+        "sqlite+pysqlite:///:memory:",
+        connect_args={"check_same_thread": False},
+        poolclass=StaticPool,
+    )
+    Base.metadata.create_all(engine)
+    moment = datetime(2026, 12, 5, 20, 30, tzinfo=UTC)
+    with Session(engine) as session:
+        session.add_all(
+            [
+                CollectionRun(
+                    source="craigslist",
+                    started_at=moment,
+                    finished_at=moment,
+                    complete=True,
+                    listing_count=12,
+                ),
+                CollectionRun(
+                    source="guitar-center",
+                    started_at=moment,
+                    finished_at=moment,
+                    complete=False,
+                    listing_count=8,
+                    error="page 2 failed",
+                ),
+            ]
+        )
+        session.commit()
+    monkeypatch.setattr(main_module, "get_app_engine", lambda: engine)
+
+    response = TestClient(main_module.app).get("/")
+
+    assert "Craigslist: healthy (12 listings)" in response.text
+    assert "Guitar Center: partial/failed (8 listings)" in response.text
+    assert "page 2 failed" in response.text

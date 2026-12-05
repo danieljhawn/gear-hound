@@ -19,7 +19,14 @@ def test_settings_have_mvp_defaults(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.guitar_center_store_urls == (
         "https://www.guitarcenter.com/Round-Rock/Used",
         "https://www.guitarcenter.com/Austin/Used",
-        "https://www.guitarcenter.com/South-Austin?filters=condition:Used&Ns=cD",
+        "https://www.guitarcenter.com/South-Austin/Used",
+    )
+    assert settings.guitar_center_categories == (
+        "Guitars",
+        "Bass",
+        "Amplifiers & Effects",
+        "Pro Audio",
+        "Keyboards & MIDI",
     )
 
 

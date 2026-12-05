@@ -33,5 +33,24 @@ services:
       traefik.http.middlewares.gear-hound-auth.basicauth.removeheader: "true"
       traefik.http.services.gear-hound.loadbalancer.server.port: "8000"
 
+  collector:
+    build:
+      context: .
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      GEAR_HOUND_ENV: production
+      GEAR_HOUND_DATABASE_URL: sqlite:////data/gear-hound.db
+      GEAR_HOUND_MAX_PRICE: "500"
+      GEAR_HOUND_REGION: austin
+    volumes:
+      - gear_hound_data:/data
+    command:
+      - /bin/sh
+      - -c
+      - "while true; do python -m app.cli collect --source all; sleep 86400; done"
+
 volumes:
   gear_hound_data:

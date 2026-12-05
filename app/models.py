@@ -23,6 +23,18 @@ class Base(DeclarativeBase):
     pass
 
 
+class CollectionRun(Base):
+    __tablename__ = "collection_runs"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    source: Mapped[str] = mapped_column(String(50), nullable=False, index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    finished_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    complete: Mapped[bool] = mapped_column(Boolean, nullable=False)
+    listing_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    error: Mapped[str | None] = mapped_column(Text)
+
+
 class Listing(Base):
     __tablename__ = "listings"
     __table_args__ = (

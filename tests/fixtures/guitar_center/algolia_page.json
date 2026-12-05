@@ -1,0 +1,65 @@
+{
+  "props": {
+    "pageProps": {
+      "serverState": {
+        "initialResults": {
+          "guitarcenter": {
+            "results": [
+              {
+                "hits": [
+                  {
+                    "objectID": "site5123000001",
+                    "skuId": "site5123000001",
+                    "displayName": "Used Korg Minilogue XD Synthesizer",
+                    "imageId": "000000123000001",
+                    "seoUrl": "/Used/Korg/Used-Korg-Minilogue-XD-Synthesizer-123000001.gc",
+                    "price": 449.99,
+                    "listPrice": 499.99,
+                    "storeName": "Round Rock, TX",
+                    "stores": ["Round Rock"],
+                    "condition": {"lvl0": "Used", "lvl1": "Used > Excellent"}
+                  },
+                  {
+                    "objectID": "site5123000002",
+                    "skuId": "site5123000002",
+                    "displayName": "Used Moog Subsequent 37 Synthesizer",
+                    "imageId": "000000123000002",
+                    "seoUrl": "/Used/Moog/Used-Moog-Subsequent-37-Synthesizer-123000002.gc",
+                    "price": 1299.99,
+                    "storeName": "Round Rock, TX",
+                    "stores": ["Round Rock"],
+                    "condition": {"lvl0": "Used", "lvl1": "Used > Great"}
+                  },
+                  {
+                    "objectID": "site5123000003",
+                    "skuId": "site5123000003",
+                    "displayName": "Used Roland Boutique Synthesizer",
+                    "imageId": "000000123000003",
+                    "seoUrl": "/Used/Roland/Used-Roland-Boutique-Synthesizer-123000003.gc",
+                    "price": 399.99,
+                    "storeName": "Dallas, TX",
+                    "stores": ["Dallas"],
+                    "condition": {"lvl0": "Used", "lvl1": "Used > Good"}
+                  }
+                ],
+                "nbHits": 30,
+                "hitsPerPage": 24,
+                "page": 0,
+                "nbPages": 2,
+                "index": "guitarcenter"
+              },
+              {
+                "hits": [],
+                "nbHits": 116225,
+                "page": 0,
+                "nbPages": 0,
+                "index": "guitarcenter"
+              }
+            ],
+            "requestParams": []
+          }
+        }
+      }
+    }
+  }
+}

@@ -18,5 +18,12 @@ class Settings(BaseSettings):
     guitar_center_store_urls: tuple[str, ...] = (
         "https://www.guitarcenter.com/Round-Rock/Used",
         "https://www.guitarcenter.com/Austin/Used",
-        "https://www.guitarcenter.com/South-Austin?filters=condition:Used&Ns=cD",
+        "https://www.guitarcenter.com/South-Austin/Used",
+    )
+    guitar_center_categories: tuple[str, ...] = (
+        "Guitars",
+        "Bass",
+        "Amplifiers & Effects",
+        "Pro Audio",
+        "Keyboards & MIDI",
     )

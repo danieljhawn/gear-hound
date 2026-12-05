@@ -2,11 +2,13 @@ import pytest
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
-from app.collectors.types import NormalizedListing
-from app.models import Base, Listing, ListingState
+from app.collectors.types import CollectionResult, NormalizedListing
+from app.models import Base, Listing, ListingObservation, ListingState
 from app.services.listing_state import (
+    apply_collection_result,
     get_listing_first_seen,
     get_listing_states,
+    load_active_listings,
     set_listing_state,
     sync_listings,
 )
@@ -80,3 +82,76 @@ def test_get_listing_first_seen_returns_persisted_timestamp() -> None:
         timestamps = get_listing_first_seen(session, [listing])
 
         assert timestamps[(listing.source, listing.source_listing_id)] == persisted.first_seen_at
+
+
+def test_complete_collection_archives_only_after_two_misses() -> None:
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        apply_collection_result(
+            session,
+            CollectionResult(source="craigslist", listings=[sample_listing()], complete=True),
+        )
+        apply_collection_result(
+            session,
+            CollectionResult(source="craigslist", listings=[], complete=False, error="blocked"),
+        )
+        stored = session.scalar(select(Listing))
+        assert stored is not None
+        assert stored.consecutive_misses == 0
+        assert stored.active is True
+
+        apply_collection_result(
+            session,
+            CollectionResult(source="craigslist", listings=[], complete=True),
+        )
+        assert stored.consecutive_misses == 1
+        assert stored.active is True
+
+        apply_collection_result(
+            session,
+            CollectionResult(source="craigslist", listings=[], complete=True),
+        )
+        assert stored.consecutive_misses == 2
+        assert stored.active is False
+
+
+def test_load_active_listings_returns_persisted_normalized_records() -> None:
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+    listing = sample_listing()
+
+    with Session(engine) as session:
+        sync_listings(session, [listing])
+        loaded = load_active_listings(session)
+
+    assert loaded == [listing]
+
+
+def test_collection_records_observation_only_when_listing_changes() -> None:
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        first = sample_listing(price_cents=39_000)
+        apply_collection_result(
+            session,
+            CollectionResult(source="craigslist", listings=[first], complete=True),
+        )
+        apply_collection_result(
+            session,
+            CollectionResult(source="craigslist", listings=[first], complete=True),
+        )
+        changed = sample_listing(price_cents=35_000)
+        apply_collection_result(
+            session,
+            CollectionResult(source="craigslist", listings=[changed], complete=True),
+        )
+
+        observations = session.scalars(
+            select(ListingObservation).order_by(ListingObservation.id)
+        ).all()
+
+    assert [observation.price_cents for observation in observations] == [39_000, 35_000]
+    assert all(observation.available for observation in observations)

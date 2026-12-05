@@ -18,6 +18,7 @@ def test_initial_migration_upgrades_and_downgrades(tmp_path: Path) -> None:
     tables = set(inspect(engine).get_table_names())
     assert {
         "alembic_version",
+        "collection_runs",
         "listings",
         "listing_observations",
         "listing_states",

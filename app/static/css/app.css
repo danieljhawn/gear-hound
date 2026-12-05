@@ -32,6 +32,12 @@ main { padding:clamp(1rem,3vw,3rem); }
 h2 { min-height:3.5em; margin:.75rem 0 1.2rem; font-size:1.05rem; line-height:1.3; }
 .footer-row { align-items:end; color:var(--muted); }
 .footer-row strong { color:var(--orange); font:800 1.5rem ui-monospace,monospace; letter-spacing:-.05em; }
+.first-seen { margin-top:.55rem; color:var(--muted); font:600 .68rem ui-monospace,monospace; }
+.collection-status { display:flex; flex-wrap:wrap; gap:.65rem; margin:0 0 1rem; }
+.source-health { padding:.55rem .7rem; border:1px solid var(--line); color:var(--muted); font:700 .72rem ui-monospace,monospace; }
+.source-health.healthy { border-color:#748f2d; color:var(--acid); }
+.source-health.failed { border-color:var(--orange); color:var(--orange); }
+.health-error { display:block; margin-top:.35rem; color:var(--muted); font-weight:500; }
 .actions { display:grid; grid-template-columns:1fr 1fr; gap:.5rem; margin-top:1rem; }
 .actions form { margin:0; }
 .actions button { width:100%; padding:.6rem .45rem; border:1px solid var(--line); background:#11110f; color:var(--ink); cursor:pointer; font:700 .7rem ui-monospace,monospace; text-transform:uppercase; }

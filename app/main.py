@@ -1,44 +1,45 @@
 from functools import lru_cache
 from pathlib import Path
-from urllib.request import Request, urlopen
 
 from fastapi import FastAPI, Form, HTTPException
 from fastapi import Request as FastAPIRequest
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from app.collectors.craigslist import parse_search_results
 from app.collectors.types import NormalizedListing
 from app.config import Settings
 from app.db import create_database_engine
+from app.models import CollectionRun
 from app.services.listing_filters import ListingCard, ListingFilters, filter_and_sort_cards
 from app.services.listing_state import (
     get_listing_first_seen,
     get_listing_states,
+    load_active_listings,
     set_listing_state,
-    sync_listings,
 )
 
 BASE_DIR = Path(__file__).parent
-CRAIGSLIST_SEARCH_URL = (
-    "https://www.craigslist.org/search/area/austin?cat=msa&max_price=500&sort=date"
-)
 
 app = FastAPI(title="Gear Hound")
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 
-@lru_cache(maxsize=1)
 def load_preview_listings() -> list[NormalizedListing]:
-    settings = Settings()
-    request = Request(CRAIGSLIST_SEARCH_URL, headers={"User-Agent": "GearHound/0.1"})
-    with urlopen(request, timeout=30) as response:
-        html = response.read().decode("utf-8")
-    return parse_search_results(html, max_price_cents=settings.max_price * 100)
+    with Session(get_app_engine()) as session:
+        return load_active_listings(session)
+
+
+def load_collection_status() -> list[CollectionRun]:
+    with Session(get_app_engine()) as session:
+        runs = session.scalars(select(CollectionRun).order_by(CollectionRun.finished_at.desc()))
+        latest: dict[str, CollectionRun] = {}
+        for run in runs:
+            latest.setdefault(run.source, run)
+        return list(latest.values())
 
 
 @lru_cache(maxsize=1)
@@ -83,10 +84,11 @@ def dashboard(
     source_options: list[tuple[str, str]] = []
     category_options: list[str] = []
     total_visible = 0
+    collection_status: list[CollectionRun] = []
     try:
         listings = load_preview_listings()
+        collection_status = load_collection_status()
         with Session(get_app_engine()) as session:
-            sync_listings(session, listings)
             states = get_listing_states(session, listings)
             first_seen = get_listing_first_seen(session, listings)
         cards = [
@@ -122,6 +124,7 @@ def dashboard(
             "filters": filters,
             "source_options": source_options,
             "category_options": category_options,
+            "collection_status": collection_status,
             "total_visible": total_visible,
         },
     )

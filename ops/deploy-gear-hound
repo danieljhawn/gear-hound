@@ -47,7 +47,7 @@ remote_head=$("${GIT[@]}" rev-parse origin/main)
 
 printf '==> Deploying commit %s\n' "${local_head:0:7}"
 "${COMPOSE[@]}" config --quiet
-"${COMPOSE[@]}" up -d --build --force-recreate app
+"${COMPOSE[@]}" up -d --build --force-recreate app collector
 
 container_id=$("${COMPOSE[@]}" ps -q app)
 [[ -n "$container_id" ]] || fail "Compose did not return an app container"
@@ -81,5 +81,5 @@ else
     printf 'WARNING: expected unauthenticated HTTP 401 from %s; received %s\n' "$PUBLIC_URL" "${public_status:-no response}" >&2
 fi
 
-"${COMPOSE[@]}" ps app
+"${COMPOSE[@]}" ps app collector
 printf '==> Gear Hound deployment complete: %s\n' "${local_head:0:7}"
