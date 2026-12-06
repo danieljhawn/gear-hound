@@ -23,3 +23,4 @@ class CollectionResult:
     listings: list[NormalizedListing]
     complete: bool
     error: str | None = None
+    suppressed_listing_ids: frozenset[str] = frozenset()

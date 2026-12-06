@@ -28,6 +28,20 @@ def sample_listing(*, title: str = "Fender Fat Strat", price_cents: int = 39000)
     )
 
 
+def gc_listing():
+    return NormalizedListing(
+        source="guitar-center",
+        source_listing_id="site5124000001",
+        title="Used Pioneer DJ PLX-1000 Turntable",
+        price_cents=49_999,
+        url="https://www.guitarcenter.com/Used/Pioneer/example.gc",
+        location="Round Rock, TX",
+        source_category="Pro Audio",
+        image_url="https://media.guitarcenter.com/is/image/MMGS7/000000124000001-00-600x600.jpg",
+        raw_metadata={"category": "Recording", "store": "Round Rock"},
+    )
+
+
 def test_listing_state_survives_listing_refreshes() -> None:
     engine = create_engine("sqlite+pysqlite:///:memory:")
     Base.metadata.create_all(engine)
@@ -115,6 +129,58 @@ def test_complete_collection_archives_only_after_two_misses() -> None:
         )
         assert stored.consecutive_misses == 2
         assert stored.active is False
+
+
+def test_collection_immediately_retires_actively_suppressed_listings() -> None:
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        apply_collection_result(
+            session,
+            CollectionResult(source="guitar-center", listings=[gc_listing()], complete=True),
+        )
+        stored = session.scalar(select(Listing))
+        assert stored is not None
+        assert stored.active is True
+
+        apply_collection_result(
+            session,
+            CollectionResult(
+                source="guitar-center",
+                listings=[],
+                complete=True,
+                suppressed_listing_ids=frozenset({"site5124000001"}),
+            ),
+        )
+
+        assert stored.active is False
+
+
+def test_incomplete_scan_does_not_retire_suppressed_listings() -> None:
+    engine = create_engine("sqlite+pysqlite:///:memory:")
+    Base.metadata.create_all(engine)
+
+    with Session(engine) as session:
+        apply_collection_result(
+            session,
+            CollectionResult(source="guitar-center", listings=[gc_listing()], complete=True),
+        )
+        apply_collection_result(
+            session,
+            CollectionResult(
+                source="guitar-center",
+                listings=[],
+                complete=False,
+                error="page 2 failed",
+                suppressed_listing_ids=frozenset({"site5124000001"}),
+            ),
+        )
+
+        stored = session.scalar(select(Listing))
+        assert stored is not None
+        assert stored.active is True
+        assert stored.consecutive_misses == 0
 
 
 def test_load_active_listings_returns_persisted_normalized_records() -> None:

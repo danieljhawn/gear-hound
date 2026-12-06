@@ -25,6 +25,8 @@ Gear Hound is a private, single-user dashboard for discovering used music gear a
 
 The production dashboard supports persisted Craigslist and Guitar Center listings, combined filtering, Favorite/Ignore state, first-seen dates, and per-source collection health. Guitar Center collection covers Round Rock, Austin, and South Austin used inventory in Guitars, Bass, Amplifiers & Effects, Pro Audio, and Keyboards & MIDI, capped at $500.
 
+Guitar Center items that Guitar Center itself files under `Pro Audio > DJ Gear` are excluded. The rule is taxonomy-based, not keyword-based: the collector reads the store's DJ Gear facet before each scan and drops exactly those SKUs, so MIDI and production controllers, samplers, synths, live/studio mixers, and stage pianos are unaffected. A previously collected DJ listing is retired from the feed on the next complete scan.
+
 A dedicated Compose collector runs both sources immediately on startup and then once every 24 hours. Manual collection commands are:
 
 ```bash

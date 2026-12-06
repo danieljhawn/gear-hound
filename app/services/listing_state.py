@@ -72,8 +72,13 @@ def apply_collection_result(
         return
 
     seen_ids = {listing.source_listing_id for listing in result.listings}
+    suppressed_ids = result.suppressed_listing_ids
     stored_listings = session.scalars(select(Listing).where(Listing.source == result.source))
     for listing in stored_listings:
+        if listing.source_listing_id in suppressed_ids:
+            listing.active = False
+            listing.consecutive_misses = archive_miss_threshold
+            continue
         if listing.source_listing_id in seen_ids:
             continue
         listing.consecutive_misses += 1

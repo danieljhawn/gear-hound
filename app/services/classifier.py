@@ -53,8 +53,12 @@ def _contains_phrase(text: str, phrase: str) -> bool:
     return re.search(rf"(?<![a-z0-9]){re.escape(phrase)}(?![a-z0-9])", text) is not None
 
 
+def _normalize(title: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
+
+
 def classify_title(title: str) -> str | None:
-    normalized = re.sub(r"[^a-z0-9]+", " ", title.casefold()).strip()
+    normalized = _normalize(title)
     padded = f" {normalized} "
 
     if any(_contains_phrase(normalized, term) for term in EXCLUDED_INSTRUMENTS):
